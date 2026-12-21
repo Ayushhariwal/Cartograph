@@ -149,6 +149,13 @@ function RepositorySummary({
   const imports = useMemo(() => files.reduce((n, f) => n + f.fanOut, 0), [files]);
   return (
     <div className="pb-3">
+      <div className="mx-3 mt-2 rounded-[3px] border border-dashed border-line px-2 py-1.5 text-[11px]">
+        <p className="text-fg">Start here</p>
+        <p className="mt-0.5 text-fg-muted">
+          Click a folder on the map to open it. Click a file to see what it imports and what imports it. Press{" "}
+          <kbd className="font-mono text-fg">/</kbd> to find a file.
+        </p>
+      </div>
       <header className="border-b border-line px-3 py-2">
         <h2 className="font-mono text-[13px] font-semibold break-all">{repository.name}</h2>
         <p className="mt-0.5 text-[11px] text-fg-muted">

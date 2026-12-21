@@ -54,9 +54,15 @@ export default async function DashboardPage() {
       </div>
 
       {rows.length === 0 ? (
-        <div className="px-3 py-10 text-xs text-fg-muted">
-          <p className="text-fg">No analyses yet.</p>
-          <p className="mt-1">Paste a public GitHub repository above to map it.</p>
+        <div className="flex flex-1 items-start justify-center px-3 pt-24 text-xs text-fg-muted">
+          <div className="max-w-sm rounded border border-dashed border-line px-4 py-3">
+            <p className="text-fg">Map your first repository</p>
+            <p className="mt-1">
+              Paste a public GitHub URL into the box at the top, like{" "}
+              <span className="font-mono text-fg">github.com/owner/repo</span>, and press Analyse. Progress shows here, and
+              the map opens when it&apos;s done.
+            </p>
+          </div>
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-auto">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   explainFileAction,
   explainFolderAction,
@@ -17,6 +17,7 @@ import type { ModelRole } from "@/lib/roles";
 import { CategoryRail } from "./category-rail";
 import { DetailPane, type RepositoryFacts, type Tab } from "./detail-pane";
 import { targetKey, type ExplainTarget, type ExplanationState, type Freshness } from "./explanation-panel";
+import { FileFinder } from "./file-finder";
 import { DependencyMap } from "./map/dependency-map";
 import { RouteTable } from "./route-table";
 import { Shell } from "./shell";
@@ -61,6 +62,10 @@ export function AnalysisView({
   // The centre column shows the map or the route table; the rail and the pane
   // keep working on either.
   const [centre, setCentre] = useState<"map" | "routes">("map");
+  // Side columns the reader has hidden to give the map more room.
+  const [railOpen, setRailOpen] = useState(true);
+  const [detailOpen, setDetailOpen] = useState(true);
+  const showRail = useCallback(() => setRailOpen(true), []);
   // Explanations fetched on this page, by file or folder, so moving the
   // selection away and back finds the answer still there without asking again.
   const [explanations, setExplanations] = useState<ReadonlyMap<string, ExplanationState>>(() => new Map());
@@ -134,8 +139,10 @@ export function AnalysisView({
     [folding],
   );
 
+  // Picking a file asks to see it, so a hidden detail column comes back.
   const toggleFile = useCallback((path: string) => {
     setSelection((prev) => (prev?.kind === "file" && prev.path === path ? null : { kind: "file", path }));
+    setDetailOpen(true);
   }, []);
 
   const scroll = useCallback((id: string, offset: number) => {
@@ -160,6 +167,7 @@ export function AnalysisView({
         if (current === undefined) setRefit((n) => n + 1);
       }
       setSelection({ kind: "file", path });
+      setDetailOpen(true);
       // The row under the pointer is about to be replaced, and a removed
       // element never reports the pointer leaving it.
       setHover(null);
@@ -169,16 +177,41 @@ export function AnalysisView({
 
   const deselect = useCallback(() => setSelection(null), []);
 
+  // Esc clears the selection, the same as clicking the empty map. A field
+  // that's being typed in keeps Esc for itself.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      setSelection(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const filePaths = useMemo(() => files.map((f) => f.path), [files]);
+
   return (
     <Shell
+      railOpen={railOpen}
+      detailOpen={detailOpen}
       rail={
-        <CategoryRail files={files} modelRoles={modelRoles} frameworks={repository.projects.map((p) => p.adapter)} active={category} onToggle={toggleCategory} />
+        <>
+          <FileFinder paths={filePaths} onReveal={reveal} onHover={setHover} onShow={showRail} />
+          <CategoryRail files={files} modelRoles={modelRoles} frameworks={repository.projects.map((p) => p.adapter)} active={category} onToggle={toggleCategory} />
+        </>
       }
       map={
         <div className="absolute inset-0 flex flex-col">
-          <div role="tablist" className="flex h-7 shrink-0 items-end gap-3 border-b border-line bg-surface px-3 text-[11px]">
-            <CentreTab label="Map" on={centre === "map"} onClick={() => setCentre("map")} />
-            <CentreTab label="Routes" count={routes.length} on={centre === "routes"} onClick={() => setCentre("routes")} />
+          <div className="flex h-7 shrink-0 items-center gap-3 border-b border-line bg-surface px-1.5 text-[11px]">
+            <ColumnToggle side="left" open={railOpen} label="categories and search" onClick={() => setRailOpen(!railOpen)} />
+            <div role="tablist" className="flex h-full items-end gap-3">
+              <CentreTab label="Map" on={centre === "map"} onClick={() => setCentre("map")} />
+              <CentreTab label="Routes" count={routes.length} on={centre === "routes"} onClick={() => setCentre("routes")} />
+            </div>
+            <span className="ml-auto">
+              <ColumnToggle side="right" open={detailOpen} label="details" onClick={() => setDetailOpen(!detailOpen)} />
+            </span>
           </div>
           <div className="relative min-h-0 flex-1">
             {/* The map stays mounted under the table, so switching back keeps its viewport. */}
@@ -254,6 +287,28 @@ function CentreTab({ label, count, on, onClick }: { label: string; count?: numbe
     >
       {label}
       {count !== undefined && <span className="ml-1 text-fg-muted tabular-nums">{count}</span>}
+    </button>
+  );
+}
+
+// Hides or shows one side column. The icon is a panel with that side filled
+// while the column is showing.
+function ColumnToggle({ side, open, label, onClick }: { side: "left" | "right"; open: boolean; label: string; onClick: () => void }) {
+  const title = `${open ? "Hide" : "Show"} ${label}`;
+  return (
+    <button
+      type="button"
+      aria-pressed={open}
+      aria-label={title}
+      title={title}
+      onClick={onClick}
+      className="flex size-5 items-center justify-center rounded-[3px] text-fg-muted hover:bg-raised hover:text-fg"
+    >
+      <svg viewBox="0 0 12 12" className="size-3" aria-hidden="true">
+        <rect x="0.75" y="1.75" width="10.5" height="8.5" rx="1" fill="none" stroke="currentColor" strokeWidth="1" />
+        {open && <rect x={side === "left" ? 1.25 : 7.5} y="2.25" width="3.25" height="7.5" fill="currentColor" />}
+        <path d={side === "left" ? "M4.5 2 V10" : "M7.5 2 V10"} stroke="currentColor" strokeWidth="1" />
+      </svg>
     </button>
   );
 }

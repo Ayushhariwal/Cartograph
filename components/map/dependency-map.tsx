@@ -1,12 +1,18 @@
 "use client";
 
 import {
+  BaseEdge,
+  Panel,
+  Position,
   ReactFlow,
   ReactFlowProvider,
+  getBezierPath,
   getViewportForBounds,
   useReactFlow,
   useStore,
   type Edge as FlowEdge,
+  type EdgeProps,
+  type EdgeTypes,
   type NodeTypes,
 } from "@xyflow/react";
 import "@xyflow/react/dist/base.css";
@@ -23,6 +29,7 @@ import { buildView } from "@/lib/graph/view";
 import { UNCLASSIFIED, type ModelRole } from "@/lib/roles";
 import type { Edge, ParsedFile } from "@/lib/parser/types";
 import { layout, type Box } from "./layout";
+import { CategorySwatch } from "./swatch";
 import {
   FoldedNodeView,
   MapActions,
@@ -33,6 +40,7 @@ import {
 } from "./nodes";
 
 const nodeTypes: NodeTypes = { folded: FoldedNodeView, panel: PanelNodeView };
+const edgeTypes: EdgeTypes = { import: ImportEdge };
 const FIT_PADDING = 0.06;
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2;
@@ -123,6 +131,7 @@ function MapCanvas({
           !(focus.endpoints.has(endpointKey(e.source, e.sourceHandle)) && focus.endpoints.has(endpointKey(e.target, e.targetHandle)));
         (stroke ? bright : dim).push({
           id: e.id,
+          type: "import",
           source: e.source,
           sourceHandle: e.sourceHandle,
           target: e.target,
@@ -157,6 +166,23 @@ function MapCanvas({
     setViewport(getViewportForBounds(boundsOf(boxes), width, height, MIN_ZOOM, getZoom(), FIT_PADDING));
   }, [refit, boxes, width, height, getZoom, setViewport]);
 
+  // When the map's own size changes (a side column hidden or shown, or the
+  // window resized) the same fit runs again, so what was in view stays in
+  // view. It's the Fit button's fit, so a map given more room grows into it.
+  // The first measurement is the initial fit's job, not this.
+  const latestBoxes = useRef(boxes);
+  useEffect(() => {
+    latestBoxes.current = boxes;
+  }, [boxes]);
+  const measured = useRef<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!width || !height) return;
+    const before = measured.current;
+    measured.current = { width, height };
+    if (!before || (before.width === width && before.height === height)) return;
+    setViewport(getViewportForBounds(boundsOf(latestBoxes.current), width, height, MIN_ZOOM, INITIAL_MAX_ZOOM, FIT_PADDING));
+  }, [width, height, setViewport]);
+
   const actions = useMemo(
     () => ({ close: onClose, selectFile: onSelectFile, scroll: onScroll, hover: onHover }),
     [onClose, onSelectFile, onScroll, onHover],
@@ -173,6 +199,7 @@ function MapCanvas({
           nodes={nodes}
           edges={flowEdges}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           nodesDraggable={false}
           nodesConnectable={false}
           elementsSelectable={false}
@@ -188,7 +215,14 @@ function MapCanvas({
             if (node.type === "folded") onOpen(node.id);
           }}
           onPaneClick={onDeselect}
-        />
+        >
+          <Panel position="top-right" className="!m-2">
+            <ZoomControls />
+          </Panel>
+          <Panel position="bottom-left" className="!m-2">
+            <Legend />
+          </Panel>
+        </ReactFlow>
       </MapSelection.Provider>
     </MapActions.Provider>
   );
@@ -206,4 +240,72 @@ function boundsOf(boxes: ReadonlyMap<string, Box>): Box {
     maxY = Math.max(maxY, b.y + b.height);
   }
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+}
+
+// For anyone without a scroll wheel, or who has lost the map off-screen.
+// Fit uses the same bounds as the first view.
+function ZoomControls() {
+  const { zoomIn, zoomOut, fitView } = useReactFlow();
+  const button = "flex size-6 items-center justify-center text-fg-muted hover:bg-raised hover:text-fg";
+  return (
+    <div className="flex flex-col divide-y divide-line overflow-hidden rounded border border-line bg-surface">
+      <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => zoomIn()} className={button}>
+        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden="true">
+          <path d="M5 1 V9 M1 5 H9" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </button>
+      <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => zoomOut()} className={button}>
+        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden="true">
+          <path d="M1 5 H9" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        aria-label="Fit the whole map"
+        title="Fit the whole map"
+        onClick={() => fitView({ padding: FIT_PADDING, maxZoom: INITIAL_MAX_ZOOM })}
+        className={button}
+      >
+        <svg viewBox="0 0 10 10" className="size-2.5" aria-hidden="true">
+          <path d="M1 3.5 V1 H3.5 M6.5 1 H9 V3.5 M9 6.5 V9 H6.5 M3.5 9 H1 V6.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+// What each colour on the map means, said once where the colours are.
+function Legend() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded border border-line bg-surface px-2 py-1 text-[10px] text-fg-muted">
+      {["ts", "tsx", "js", "jsx"].map((ext) => (
+        <span key={ext} className="flex items-center gap-1 font-mono">
+          <CategorySwatch category={ext} />.{ext}
+        </span>
+      ))}
+      <span className="text-incoming">←in</span>
+      <span className="text-outgoing">out→</span>
+      <span>
+        <kbd className="font-mono">Esc</kbd> clears
+      </span>
+    </div>
+  );
+}
+
+// Every import line leaves a box on its right and enters the next on its left.
+// An import that points back against the left-to-right flow (part of a loop,
+// or between boxes in one column) would otherwise curl out around both boxes
+// and off the edge of the map. Drawn the other way round, it runs straight
+// between them instead, and the stretch under each box is hidden by the box.
+function ImportEdge({ sourceX, sourceY, targetX, targetY, style }: EdgeProps) {
+  const backward = sourceX > targetX;
+  const [path] = getBezierPath({
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    sourcePosition: backward ? Position.Left : Position.Right,
+    targetPosition: backward ? Position.Right : Position.Left,
+  });
+  return <BaseEdge path={path} style={style} />;
 }

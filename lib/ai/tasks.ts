@@ -130,8 +130,9 @@ async function complete(model: string, system: string, user: string): Promise<st
       { role: "system", content: system },
       { role: "user", content: user },
     ],
+    // No `verbosity`: it's OpenAI-only and Gemini's compatible endpoint
+    // doesn't list it. The prompts already ask for a short answer.
     reasoning_effort: "low",
-    verbosity: "low",
   });
   const body = response.choices[0]?.message.content?.trim();
   if (!body) throw new Error(`${model} returned an empty answer (finish reason: ${response.choices[0]?.finish_reason ?? "none"})`);

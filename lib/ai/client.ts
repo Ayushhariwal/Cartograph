@@ -3,13 +3,21 @@ import { wrapOpenAI } from "langsmith/wrappers/openai";
 
 // The one place the AI client is constructed. A client built anywhere else
 // would work and silently go untraced, so nothing else imports "openai".
+//
+// The models are Google Gemini, reached through Gemini's OpenAI-compatible
+// endpoint: its API has a free tier, and keeping the OpenAI SDK means the
+// LangSmith wrapper and every call site stay as they were.
+const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/";
 
-// Exact snapshots, never a moving alias: an alias changes the model under a
-// cached answer without changing its key. Each model is part of its own
-// tasks' cache keys, so re-pinning one invalidates only its own answers.
+// Stable model IDs, never "latest"-style aliases: an alias changes the model
+// under a cached answer without changing its key. Each model is part of its
+// own tasks' cache keys, so re-pinning one invalidates only its own answers.
+// Both are on the Gemini API free tier. Explain is 3.6 rather than 3.8 Flash:
+// on the free tier 3.8 (and 4 Hydrogen) left requests unanswered past 90s,
+// while 3.6 answered every time in ~25s.
 export const MODELS = {
-  explain: "gpt-5.5-2026-04-23",
-  classify: "gpt-5.4-mini-2026-03-17",
+  explain: "gemini-3.6-flash",
+  classify: "gemini-3.5-flash-lite",
 } as const;
 
 export type TracingStatus = { on: true; project: string } | { on: false; reason: string };
@@ -28,9 +36,9 @@ let client: OpenAI | null = null;
 // that needed it with a message saying so, not the server's boot.
 export function ai(): OpenAI {
   if (client) return client;
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) throw new Error("OPENAI_API_KEY isn't set in .env.local, so nothing can be explained");
-  client = wrapOpenAI(new OpenAI({ apiKey }), { tracingEnabled: tracingStatus().on });
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error("GEMINI_API_KEY isn't set in .env.local, so nothing can be explained");
+  client = wrapOpenAI(new OpenAI({ apiKey, baseURL: GEMINI_BASE_URL }), { tracingEnabled: tracingStatus().on });
   return client;
 }
 

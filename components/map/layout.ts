@@ -4,15 +4,15 @@ import type { MapEdge, MapObject } from "@/lib/graph/view";
 // Sizes are fixed px, not rem: dagre lays out in the same units React Flow
 // draws in, and the zoom does the scaling. The node components read these
 // constants so the box drawn is the box laid out.
-export const CHAR_WIDTH = 6.6; // Geist Mono advance at 11px
+export const CHAR_WIDTH = 7.2; // Geist Mono advance at 12px
 export const PAD_X = 10;
-export const FOLDED_MIN_HEIGHT = 40;
+export const FOLDED_MIN_HEIGHT = 44;
 export const FOLDED_MIN_WIDTH = 120;
-export const PANEL_HEADER_HEIGHT = 40;
-export const ROW_HEIGHT = 20;
-const ROW_NUMBERS_WIDTH = 84; // swatch, gaps and the fan counts
-const PANEL_MIN_WIDTH = 200;
-const PANEL_MAX_WIDTH = 440;
+export const PANEL_HEADER_HEIGHT = 44;
+export const ROW_HEIGHT = 22;
+const ROW_NUMBERS_WIDTH = 92; // swatch, gaps and the fan counts
+const PANEL_MIN_WIDTH = 220;
+const PANEL_MAX_WIDTH = 480;
 const FAN_IN_SCALE = 5;
 const FOLDED_MAX_HEIGHT = 160;
 

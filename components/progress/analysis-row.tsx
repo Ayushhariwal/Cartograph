@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { StateMark } from "@/components/state-mark";
 import { STALE_AFTER_MS, type Progress } from "@/lib/pipeline/stages";
 import { sameProgress, useProgress } from "./use-progress";
@@ -23,11 +24,21 @@ export function AnalysisRow({ row }: { row: RowData }) {
   const stale = row.staleAtRender && sameProgress(progress, row.progress);
   const finishedNow = !row.finished && (progress.status === "complete" || progress.status === "failed");
   const note = progress.status === "complete" ? null : progress.message;
+  const router = useRouter();
+  const href = `/analyses/${row.id}`;
 
   return (
-    <tr className="border-b border-line align-top hover:bg-raised">
+    // The whole row opens the analysis; the link inside stays for keyboard
+    // users and for opening in a new tab.
+    <tr
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a")) return;
+        router.push(href);
+      }}
+      className="cursor-pointer border-b border-line align-top hover:bg-raised"
+    >
       <td className="truncate px-3 py-1.5 font-mono">
-        <Link href={`/analyses/${row.id}`} className="block">
+        <Link href={href} className="block">
           {row.repository ? (
             <>
               <span className="text-fg-muted">{row.repository.owner}/</span>

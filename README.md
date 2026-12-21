@@ -143,8 +143,8 @@ LANGSMITH_API_KEY=
 LANGSMITH_PROJECT=cartograph
 LANGSMITH_ENDPOINT=https://api.smith.langchain.com
 
-# OPENAI
-OPENAI_API_KEY=
+# GEMINI (Google AI Studio, free tier; called through the OpenAI SDK)
+GEMINI_API_KEY=
 
 # Agent Service (deep-agent/, `pnpm dev` there).
 AGENT_URL=http://localhost:2024
